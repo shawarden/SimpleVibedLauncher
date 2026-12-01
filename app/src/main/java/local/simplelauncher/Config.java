@@ -64,6 +64,18 @@ final class Config {
     /** Each piece lets go after a random delay of up to this many seconds. */
     static float RELEASE_DELAY_MAX_S = 0.5f;
 
+    // ---- Picture backgrounds (Launcher settings > Background)
+    /**
+     * On the home screen a picture fades into the next one for this share of each colour-cycle interval (the
+     * interval is the same random time that one colour move takes), then rests until the interval is up.
+     */
+    static float PICTURE_FADE_FRAC = 0.6f;
+    /**
+     * Picture brightness is the brightness setting (32 or 64 out of 255 by default) times this. 1 keeps the
+     * pictures exactly as dim as the colours; raise it if the pictures are too dark.
+     */
+    static float PICTURE_GAIN = 1f;
+
     // ---- Button mapper
     /** Holding a button this long counts as a long press. */
     static long LONG_PRESS_MS = 500;

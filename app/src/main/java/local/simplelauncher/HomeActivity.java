@@ -287,8 +287,10 @@ public class HomeActivity extends Activity implements TileGrid.Callbacks {
         if (saver.getVisibility() == View.VISIBLE) return;
         if (dialog != null && dialog.isShowing()) dialog.dismiss();
         int homeColor = BackgroundDriver.currentColor();
+        boolean pictures = background.usingPictures();
         background.stop();
-        root.setBackgroundColor(homeColor);           // exactly what the overlay starts from and returns to
+        // The overlay starts from, and returns to, exactly this background (a picture stays as it is).
+        if (!pictures) root.setBackgroundColor(homeColor);
 
         List<Bitmap> pictures = new ArrayList<>();
         List<float[]> where = new ArrayList<>();      // x, y, scale

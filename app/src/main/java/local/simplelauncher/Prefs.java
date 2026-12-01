@@ -20,6 +20,8 @@ final class Prefs {
     static final String BREATHE = "breathe";
     /** 1 = time and date, 0 = time only. */
     static final String SAVER_DATE = "saver_date";
+    /** 0 = the dim colour-shifting backgrounds (home and screensaver), 1 = a slideshow of the pictures in the Pictures folder. */
+    static final String BG_STYLE = "bg_style";
     private static final String ASKED_LOCATION = "asked_location";
 
     private static SharedPreferences sp(Context c) {
@@ -31,12 +33,12 @@ final class Prefs {
         return Math.max(0L, sp(c).getLong(IDLE_MS, Config.IDLE_MS));
     }
 
-    /** Highest value any background colour channel may reach. Always a multiple of the step. */
+    /** Highest value any background colour channel may reach (up to 255). */
     static int bgMax(Context c) {
         return level(sp(c).getLong(BG_MAX, Config.BG_MAX));
     }
 
-    /** Highest value any screensaver colour channel may reach. Always a multiple of the step. */
+    /** Highest value any screensaver colour channel may reach (up to 255). */
     static int saverMax(Context c) {
         return level(sp(c).getLong(SAVER_MAX, Config.SAVER_MAX));
     }
@@ -56,6 +58,10 @@ final class Prefs {
 
     static boolean breathe(Context c) {
         return sp(c).getLong(BREATHE, 0) != 0;
+    }
+
+    static boolean picturesWanted(Context c) {
+        return sp(c).getLong(BG_STYLE, 0) == 1;
     }
 
     static boolean saverShowsDate(Context c) {
@@ -106,9 +112,10 @@ final class Prefs {
         sp(c).edit().putBoolean(ASKED_LOCATION, true).apply();
     }
 
+    /** A brightness limit: from one step up to 255 (255 itself is allowed, whatever the step); otherwise a multiple of the step. */
     private static int level(long v) {
         int step = Config.STEP;
-        long top = 255L / step * step;
-        return (int) Math.min(top, Math.max(step, v / step * step));
+        if (v >= 255) return 255;
+        return (int) Math.max(step, v / step * step);
     }
 }

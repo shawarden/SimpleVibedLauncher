@@ -22,7 +22,7 @@ final class SaverCore {
     private static final float SUB = 1f / 240f;    // physics step
 
     private final boolean gravityMode;
-    private final boolean breathe;                  // gravity mode only: the background follows the clock's height
+    private boolean breathe;                        // gravity mode only: the background follows the clock's height
     private final int saverMax;
     private final Random rnd;
     private final int[] peak = new int[3];          // the colour the background reaches at the top, per channel
@@ -39,6 +39,8 @@ final class SaverCore {
     private float tPhase;                           // seconds spent in this phase
     private int bgColor;
     private int returnFromColor;
+    private boolean pictures;                       // pictures instead of colours: the brightness is a gain, not a colour
+    private float homeGain, saverGain, gain, returnFromGain;
     private Spring clockSpring;
     private float msCarry;
 
@@ -146,6 +148,7 @@ final class SaverCore {
                     debris.step(s);
                 }
                 bgColor = blend(homeColor, saverBackground(), smooth(Math.min(1f, tPhase / Config.FALL_FADE_S)));
+                gain = homeGain + (saverGain - homeGain) * smooth(Math.min(1f, tPhase / Config.FALL_FADE_S));
                 if (debris.allGone() && tPhase >= Config.FALL_FADE_S && grow >= 1f) {
                     phase = Phase.SAVER;
                     tPhase = 0f;
@@ -164,6 +167,7 @@ final class SaverCore {
                 msCarry -= whole;
                 if (whole > 0) drift.advance(whole, false, 0, 0);
                 bgColor = saverBackground();
+                gain = saverGain;
                 break;
 
             case RETURN:
@@ -174,12 +178,14 @@ final class SaverCore {
                     clockSpring.step(s);
                 }
                 bgColor = blend(returnFromColor, homeColor, smooth(Math.min(1f, tPhase / Config.RETURN_S)));
+                gain = returnFromGain + (homeGain - returnFromGain) * smooth(Math.min(1f, tPhase / Config.RETURN_S));
                 boolean settled = debris.allSettled() && clockSpring.settled && grow <= 0f;
                 if (tPhase >= Config.RETURN_MAX_S || (settled && tPhase >= Config.RETURN_S)) {
                     debris.snapHome();
                     clockSpring.snap();
                     grow = 0f;
                     bgColor = homeColor;
+                    gain = homeGain;
                     phase = Phase.DONE;
                 }
                 break;
@@ -197,6 +203,7 @@ final class SaverCore {
             return;
         }
         returnFromColor = bgColor;
+        returnFromGain = gain;
         debris.beginReturn();
         float dist = Math.max(60f, (float) Math.hypot(sim.x - clockHomeX, sim.y - clockHomeY));
         float over = Math.max(0.03f, Math.min(0.14f, 0.9f * Math.max(clockHomeY, 0f) / dist));
@@ -205,6 +212,27 @@ final class SaverCore {
         phase = Phase.RETURN;
         tPhase = 0f;
     }
+
+    /**
+     * Show pictures instead of colours. homeGain and saverGain (0..1) are how bright the picture is at home and
+     * in the screensaver; the gain moves between them as the colours would. Call straight after creating the
+     * core. The background does not breathe with pictures: the picture keeps its brightness as the clock bounces.
+     */
+    void usePictures(float homeGain, float saverGain) {
+        pictures = true;
+        breathe = false;
+        this.homeGain = homeGain;
+        this.saverGain = saverGain;
+        gain = phase == Phase.SAVER ? saverGain : homeGain;
+    }
+
+    boolean pictures() { return pictures; }
+
+    /** Picture brightness, 0..1 (only meaningful after {@link #usePictures}). */
+    float gain() { return gain; }
+
+    /** True once if the clock has hit the left or right edge since this was last asked. */
+    boolean sideBounced() { return sim.sideBounced(); }
 
     Phase phase() { return phase; }
 

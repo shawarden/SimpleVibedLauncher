@@ -84,6 +84,7 @@ final class Tunables {
     private static final String SAVER = "Screensaver";
     private static final String GOING_IN = "Going into the screensaver";
     private static final String COMING_BACK = "Coming back to the home screen";
+    private static final String PICTURES = "Picture backgrounds";
     private static final String BUTTONS = "Button mapper";
     private static final String LAYOUT = "Layout";
 
@@ -154,6 +155,12 @@ final class Tunables {
             0.5f, 10, 0.5f, 1, 1, "", " s", () -> Config.RETURN_MAX_S, v -> Config.RETURN_MAX_S = v));
     static final Item RETURN_SHRINK = add(new Item(COMING_BACK, "return_shrink", "Clock shrinking to home size",
             0.1f, 5, 0.1f, 1, 1, "", " s", () -> Config.RETURN_SHRINK_S, v -> Config.RETURN_SHRINK_S = v));
+
+    // ---- Picture backgrounds
+    static final Item PICTURE_FADE = add(new Item(PICTURES, "picture_fade", "Home screen: share of each change spent fading",
+            0.1f, 1f, 0.05f, 100, 0, "", " %", () -> Config.PICTURE_FADE_FRAC, v -> Config.PICTURE_FADE_FRAC = v));
+    static final Item PICTURE_GAIN = add(new Item(PICTURES, "picture_gain", "Picture brightness, times the brightness setting",
+            0.5f, 8f, 0.5f, 1, 1, "x ", "", () -> Config.PICTURE_GAIN, v -> Config.PICTURE_GAIN = v));
 
     // ---- Button mapper
     static final Item LONG_PRESS = add(new Item(BUTTONS, "long_press", "Long press: how long to hold the button",

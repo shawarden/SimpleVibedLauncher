@@ -45,6 +45,7 @@ final class ScreensaverView extends View {
     private boolean breathe;
     private int level;
     private int saverMax = Config.SAVER_MAX;
+    private int homeMax = Config.BG_MAX;
 
     // what the home screen looked like (empty for the plain screensaver)
     private boolean fromHome;
@@ -131,6 +132,8 @@ final class ScreensaverView extends View {
         gravity = Prefs.gravityMotion(c);
         breathe = Prefs.breathe(c);
         level = Prefs.motionLevel(c);
+        homeMax = Prefs.bgMax(c);
+        Pictures.ensure(c);                  // pictures, if switched on, are drawn once the first one has loaded
     }
 
     private void begin() {
@@ -256,7 +259,20 @@ final class ScreensaverView extends View {
         layoutText(core.grow());
         core.step(dt, boxW, boxH);
 
-        canvas.drawColor(core.bgColor());
+        // Pictures instead of colours: they change on each left or right bounce (never the top or bottom one),
+        // and keep their brightness as the clock goes up and down (no breathing).
+        boolean bounced = core.sideBounced();
+        if (Pictures.enabled()) Pictures.tick(false);
+        if (!core.pictures() && Pictures.ready()) {
+            core.usePictures(Pictures.gain(homeMax), Pictures.gain(saverMax));
+        }
+        if (core.pictures() && Pictures.ready()) {
+            if (bounced) Pictures.requestChange(Config.SAVER_FADE_MS / 1000f);
+            canvas.drawColor(0xFF000000);
+            Pictures.draw(canvas, getWidth(), getHeight(), core.gain());
+        } else {
+            canvas.drawColor(core.bgColor());
+        }
 
         Debris debris = core.debris();
         if (debris != null && bitmaps != null) {

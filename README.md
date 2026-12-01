@@ -23,7 +23,8 @@ as the screen allows, with short rows and the whole block centred (it scrolls if
   of R, G and B has its own peak, picked at random between 0 and the screensaver brightness limit, and a new set of
   peaks is picked at every landing (the screen is black then, so you don't see the change). Only used with gravity.
 * Screensaver clock shows: time and date, or time only.
-* Screensaver brightness (32/64/96/128) and background brightness (16/32/48/64).
+* Screensaver brightness (32, 64, 96, 128, 192 or 255) and background brightness (16, 32, 48, 64, 96, 128, 192 or 255). 255 is full
+  brightness: each of R, G and B may reach 255 (colours) or the pictures are shown undimmed.
 * Advanced settings: a slider for each adjustable number (see below).
 * Button mapper: opens the screen described below.
 **Background:** dim colour drift. Each of R, G, B stays within the brightness limit (32 by default) and moves up or down by
@@ -38,6 +39,28 @@ gone, the clock carries on bouncing as normal (colour steps on each bounce).
 **Leaving it:** any key wakes it (the key is not passed on). Everything springs back up to its place with a small
 overshoot, the clock shrinks and springs home, and the background morphs back to the home colour (about 2 seconds).
 The system daydream (if your TV lets you choose one) uses the plain screensaver with no fall.
+
+## Picture backgrounds
+
+Launcher settings > **Background (home and screensaver)** chooses between the dim colour-shifting backgrounds
+(the default) and a slideshow of the pictures in the TV's **Pictures** folder (and its sub-folders; jpg, png, webp,
+bmp, gif). The first time you pick Pictures, Android asks whether the launcher may read pictures; say yes. If the
+folder has no pictures, or the permission is refused, the colours carry on.
+
+* The pictures are shown in a random order (all of them before any repeats), filled to the screen shape (centred, so
+  the edges of a picture of a different shape are cut off), and dimmed to the same brightness limits as the colours:
+  **Background brightness** at home and **Screensaver brightness** in the screensaver (the picture's brightest value
+  is that number out of 255, and it brightens smoothly as the screensaver starts). If they are too dark, raise those
+  settings, or raise "Picture brightness, times the brightness setting" in Advanced settings.
+* **Home screen** (and the apps drawer, settings and so on): the pictures morph from one to the next at the pace of the
+  colour cycle, that is, the "Fastest / Slowest colour change" times in Advanced settings. Each change takes a random
+  time between those two; the picture fades for a share of it (60%, also in Advanced settings) and then rests.
+* **Screensaver:** the picture changes, with the same fade as the colours use after a bounce ("Colour fade after each
+  bounce"), each time the clock hits the **left or right** edge. The top and bottom edges don't change it.
+* **Breathing** (Gravity mode background) does nothing with pictures: the picture does not fade in and out as the clock
+  rises and falls, it stays at its brightness.
+* The Pictures folder is scanned once when the launcher starts. After adding pictures, switch the Background row to
+  Shifting colours and back to Pictures (or restart the launcher) to pick them up.
 
 ## Button mapper
 

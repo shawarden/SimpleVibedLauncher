@@ -14,6 +14,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /**
  * The launcher's own settings (the House icon). Each row is a list of choices: press OK to step to the
@@ -31,8 +32,8 @@ public class SettingsActivity extends Activity {
         int w = dm.widthPixels;
         h = dm.heightPixels;
         int margin = (int) (w * 0.05f);
-        int gap = (int) (h * 0.012f);
-        rowH = (int) (h * 0.064f);
+        int gap = (int) (h * 0.010f);
+        rowH = (int) (h * 0.060f);
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
@@ -82,15 +83,18 @@ public class SettingsActivity extends Activity {
         addRow(column, gap, "Gravity mode background", Prefs.BREATHE, 0, false,
                 new String[] { "Colour steps on bounce", "Breathes with the clock" },
                 new long[] { 0, 1 });
+        addRow(column, gap, "Background (home and screensaver)", Prefs.BG_STYLE, 0, false,
+                new String[] { "Shifting colours", "Pictures slideshow" },
+                new long[] { 0, 1 }, this::onBackgroundStyle);
         addRow(column, gap, "Screensaver clock shows", Prefs.SAVER_DATE, 1, false,
                 new String[] { "Time and date", "Time only" },
                 new long[] { 1, 0 });
         addRow(column, gap, "Screensaver brightness", Prefs.SAVER_MAX, Config.SAVER_MAX, false,
-                new String[] { "32", "64  (default)", "96", "128" },
-                new long[] { 32, 64, 96, 128 });
+                new String[] { "32", "64  (default)", "96", "128", "192", "255  (full)" },
+                new long[] { 32, 64, 96, 128, 192, 255 });
         addRow(column, gap, "Background brightness", Prefs.BG_MAX, Config.BG_MAX, true,
-                new String[] { "16  (very dim)", "32  (default)", "48", "64" },
-                new long[] { 16, 32, 48, 64 });
+                new String[] { "16  (very dim)", "32  (default)", "48", "64", "96", "128", "192", "255  (full)" },
+                new long[] { 16, 32, 48, 64, 96, 128, 192, 255 });
 
         addLinkRow(column, gap, "Advanced settings (sliders)", "Open  >",
                 () -> startActivity(new Intent(this, TuningActivity.class)));
@@ -153,6 +157,12 @@ public class SettingsActivity extends Activity {
     /** One row: a name on the left, the current choice on the right. */
     private View addRow(LinearLayout parent, int gap, String name, final String key, long fallback,
                         final boolean restartBackground, final String[] labels, final long[] values) {
+        return addRow(parent, gap, name, key, fallback, restartBackground, labels, values, null);
+    }
+
+    private View addRow(LinearLayout parent, int gap, String name, final String key, long fallback,
+                        final boolean restartBackground, final String[] labels, final long[] values,
+                        final Runnable onChange) {
         final LinearLayout row = makeRow(name);
 
         final TextView valueView = text(h * 0.032f, 0xFFFFD54F);
@@ -178,6 +188,7 @@ public class SettingsActivity extends Activity {
                 background.stop();
                 background.start();
             }
+            if (onChange != null) onChange.run();
         };
         row.setOnClickListener(v -> { direction[0] = 1; stepper[0].run(); });
         row.setOnKeyListener((v, keyCode, event) -> {
@@ -191,6 +202,44 @@ public class SettingsActivity extends Activity {
         lp.bottomMargin = gap;
         parent.addView(row, lp);
         return row;
+    }
+
+    /** The Background row was changed: for pictures, make sure the Pictures folder can be read, then look for pictures. */
+    private void onBackgroundStyle() {
+        if (!Prefs.picturesWanted(this)) {
+            background.stop();
+            background.start();                 // back to the colours
+            return;
+        }
+        if (!Pictures.permitted(this)) {
+            Pictures.askPermission(this);       // the answer arrives in onRequestPermissionsResult
+            return;
+        }
+        findPictures();
+    }
+
+    private void findPictures() {
+        Pictures.reload(this, () -> {
+            if (isDestroyed()) return;
+            if (Pictures.count() == 0) {
+                Toast.makeText(this, "No pictures found in the Pictures folder, so the colours stay",
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+        background.stop();
+        background.start();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != Pictures.REQUEST_CODE) return;
+        if (Pictures.permitted(this)) {
+            findPictures();
+        } else {
+            Toast.makeText(this, "Without permission to read pictures the colours stay. "
+                    + "(Settings > Apps > SimpleVibedLauncher > Permissions)", Toast.LENGTH_LONG).show();
+            // the row still says Pictures; it simply has no effect until the permission is given
+        }
     }
 
     @Override protected void onResume() {

@@ -4,12 +4,14 @@ import java.util.Random;
 
 /**
  * Three colour channels (R, G, B), each kept within 0..max and always moving by exactly +/-step,
- * so every resting value is a multiple of step. A move eases smoothly from the old value to the new one.
+ * so every resting value is a multiple of step (except the top one, which is max itself when max is not a multiple
+ * of step, so a limit of 255 can really be reached). A move eases smoothly from the old value to the new one.
  * No Android classes in here, so it can be tested on a plain JVM.
  */
 final class ColorDrift {
     private final int step;
-    private final int levels;           // max / step
+    private final int max;
+    private final int levels;           // the top level: max / step, rounded up
     private final Random rnd;
     private final int[] target = new int[3];     // target level (value / step) of the current move
     private final float[] from = new float[3];   // value when the current move started
@@ -20,11 +22,12 @@ final class ColorDrift {
     ColorDrift(int max, int step, Random rnd) {
         if (step <= 0 || max < step) throw new IllegalArgumentException("need 0 < step <= max");
         this.step = step;
-        this.levels = max / step;
+        this.max = max;
+        this.levels = (max + step - 1) / step;
         this.rnd = rnd;
         for (int c = 0; c < 3; c++) {
             target[c] = rnd.nextInt(levels + 1);      // random starting colour
-            value[c] = from[c] = target[c] * step;    // dur = t = 0, so no move is in progress
+            value[c] = from[c] = at(target[c]);    // dur = t = 0, so no move is in progress
         }
     }
 
@@ -38,7 +41,7 @@ final class ColorDrift {
                 t[c] = Math.min(dur[c], t[c] + dtMs);
                 float f = (float) t[c] / dur[c];
                 f = f * f * (3f - 2f * f);             // ease in and out
-                value[c] = from[c] + (target[c] * step - from[c]) * f;
+                value[c] = from[c] + (at(target[c]) - from[c]) * f;
             }
             if (keepGoing && t[c] >= dur[c]) {
                 move(c, minMs + (long) (rnd.nextFloat() * (maxMs - minMs)));
@@ -59,6 +62,11 @@ final class ColorDrift {
         target[c] = next;
         t[c] = 0;
         dur[c] = Math.max(1L, ms);
+    }
+
+    /** The channel value at a level: level x step, but never above max. */
+    private float at(int level) {
+        return Math.min(level * step, max);
     }
 
     /** Current colour as opaque ARGB. */

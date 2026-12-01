@@ -24,6 +24,7 @@ final class BounceSim {
     private final Random rnd;
     private final Listener listener;
     private boolean floorHit;        // set when the box lands on the bottom edge; see floorBounced()
+    private boolean sideHit;         // set when the box hits the left or right edge; see sideBounced()
 
     BounceSim(Random rnd, Listener listener) {
         this.rnd = rnd;
@@ -93,8 +94,8 @@ final class BounceSim {
         boolean hit = false;
 
         x += vx * dt;
-        if (x < 0f) { x = -x; vx = -vx; hit = true; }
-        else if (x > maxX) { x = 2f * maxX - x; vx = -vx; hit = true; }
+        if (x < 0f) { x = -x; vx = -vx; hit = true; sideHit = true; }
+        else if (x > maxX) { x = 2f * maxX - x; vx = -vx; hit = true; sideHit = true; }
 
         y += vy * dt + 0.5f * g * dt * dt;
         vy += g * dt;
@@ -114,6 +115,13 @@ final class BounceSim {
     boolean floorBounced() {
         boolean f = floorHit;
         floorHit = false;
+        return f;
+    }
+
+    /** True once if the box has hit the left or right edge since this was last asked. */
+    boolean sideBounced() {
+        boolean f = sideHit;
+        sideHit = false;
         return f;
     }
 
