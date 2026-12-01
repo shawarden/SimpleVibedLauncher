@@ -52,6 +52,7 @@ final class Pictures {
     private static boolean scanning;
     private static PictureShow show;
     private static Bitmap curBmp, nextBmp;
+    private static float curAx = 0.5f, curAy = 0.5f, nextAx = 0.5f, nextAy = 0.5f;   // where each picture is lined up when it has to be cut
     private static int nextBmpIndex = -1;
     private static boolean loadingCur, loadingNext;
     private static long lastTick;
@@ -163,6 +164,8 @@ final class Pictures {
         }
         if (show.step(dt, nextReady)) {
             curBmp = nextBmp;
+            curAx = nextAx;
+            curAy = nextAy;
             nextBmp = null;
             nextBmpIndex = -1;
         }
@@ -180,16 +183,16 @@ final class Pictures {
             PAINT.setColorFilter(new LightingColorFilter(0xFF000000 | (level << 16) | (level << 8) | level, 0));
         }
         PAINT.setAlpha(255);
-        drawOne(canvas, curBmp, w, h);
+        drawOne(canvas, curBmp, w, h, curAx, curAy);
         if (show.fading() && nextBmp != null) {
             PAINT.setAlpha(Math.round(255f * show.mix()));
-            drawOne(canvas, nextBmp, w, h);
+            drawOne(canvas, nextBmp, w, h, nextAx, nextAy);
             PAINT.setAlpha(255);
         }
     }
 
-    private static void drawOne(Canvas canvas, Bitmap b, int w, int h) {
-        PictureShow.crop(b.getWidth(), b.getHeight(), w, h, CROP);
+    private static void drawOne(Canvas canvas, Bitmap b, int w, int h, float ax, float ay) {
+        PictureShow.crop(b.getWidth(), b.getHeight(), w, h, ax, ay, CROP);
         SRC.set(Math.round(CROP[0]), Math.round(CROP[1]), Math.round(CROP[2]), Math.round(CROP[3]));
         DST.set(0, 0, w, h);
         canvas.drawBitmap(b, SRC, DST, PAINT);
@@ -267,7 +270,13 @@ final class Pictures {
             MAIN.post(() -> {
                 if (gen != generation) return;
                 loadingCur = false;
-                if (b == null) dropBadPicture(index); else curBmp = b;
+                if (b == null) {
+                    dropBadPicture(index);
+                } else {
+                    curBmp = b;
+                    curAx = PictureShow.randomAnchor(RND);
+                    curAy = PictureShow.randomAnchor(RND);
+                }
             });
         });
     }
@@ -287,6 +296,8 @@ final class Pictures {
                 } else if (show != null && show.upcoming() == index) {
                     nextBmp = b;
                     nextBmpIndex = index;
+                    nextAx = PictureShow.randomAnchor(RND);      // a picture the screen's shape doesn't suit is lined up
+                    nextAy = PictureShow.randomAnchor(RND);      // to a random side or corner each time it appears
                 }
             });
         });

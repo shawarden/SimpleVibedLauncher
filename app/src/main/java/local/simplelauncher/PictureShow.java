@@ -120,15 +120,29 @@ final class PictureShow {
     }
 
     /**
-     * The part of a picture (width bw, height bh) that fills a w x h area without distorting it: a centred
-     * crop. Fills out = {left, top, right, bottom} in the picture's own pixels.
+     * The part of a picture (width bw, height bh) that fills a w x h area without distorting it, centred. Fills
+     * out = {left, top, right, bottom} in the picture's own pixels.
      */
     static void crop(int bw, int bh, int w, int h, float[] out) {
+        crop(bw, bh, w, h, 0.5f, 0.5f, out);
+    }
+
+    /**
+     * As above, but with the picture lined up to a side instead of the middle when it has to be cut: ax is 0 for
+     * the left edge, 0.5 for the centre and 1 for the right edge; ay is 0 for the top, 0.5 and 1 for the bottom.
+     * (A picture of the same shape as the area is not cut, so it makes no difference.)
+     */
+    static void crop(int bw, int bh, int w, int h, float ax, float ay, float[] out) {
         float scale = Math.max((float) w / bw, (float) h / bh);
         float sw = w / scale, sh = h / scale;
-        out[0] = (bw - sw) / 2f;
-        out[1] = (bh - sh) / 2f;
+        out[0] = (bw - sw) * ax;
+        out[1] = (bh - sh) * ay;
         out[2] = out[0] + sw;
         out[3] = out[1] + sh;
+    }
+
+    /** A random alignment: 0, 0.5 or 1 (left / centre / right, or top / centre / bottom), each equally likely. */
+    static float randomAnchor(Random rnd) {
+        return rnd.nextInt(3) * 0.5f;
     }
 }

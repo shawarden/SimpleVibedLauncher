@@ -47,8 +47,9 @@ Launcher settings > **Background (home and screensaver)** chooses between the di
 bmp, gif). The first time you pick Pictures, Android asks whether the launcher may read pictures; say yes. If the
 folder has no pictures, or the permission is refused, the colours carry on.
 
-* The pictures are shown in a random order (all of them before any repeats), filled to the screen shape (centred, so
-  the edges of a picture of a different shape are cut off), and dimmed to the same brightness limits as the colours:
+* The pictures are shown in a random order (all of them before any repeats), filled to the screen shape. A picture whose shape
+  doesn't match the screen is cut off at the edges, and is lined up at random each time it appears: top, middle or bottom
+  and left, centre or right (nine places; a picture of the right shape isn't cut so it makes no difference), and dimmed to the same brightness limits as the colours:
   **Background brightness** at home and **Screensaver brightness** in the screensaver (the picture's brightest value
   is that number out of 255, and it brightens smoothly as the screensaver starts). If they are too dark, raise those
   settings, or raise "Picture brightness, times the brightness setting" in Advanced settings.
