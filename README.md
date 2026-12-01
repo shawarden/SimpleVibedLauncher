@@ -72,6 +72,12 @@ folder has no pictures, or the permission is refused, the colours carry on.
   the tiles when the screensaver starts and springs back with them.
 * **Down** on the bottom row of favourites opens the apps drawer. (Only a fresh press does this; holding Down to run
   through the rows doesn't open it when you reach the end.)
+* **Screensaver from the apps drawer:** if the drawer is left open when the idle time is up, the screensaver starts there
+  rather than sending you home first. Every visible app tile falls, with the same random sideways push as the home
+  screen's icons, and so do the "Apps" title and the hint. The title bounces off the side edges rather than leaving
+  through them; when it reaches the bottom of the screen it is swapped for the clock, which bounces back up off the
+  floor and settles into the normal screensaver motion. On waking, the tiles and title spring back into place while the
+  clock drops out through the bottom of the screen, and you are back in the drawer.
 * The apps drawer always slides up from the bottom of the screen, however it is opened (the Apps icon, Down from the
   favourites, or a mapped button), and slides back down when you go Back.
 

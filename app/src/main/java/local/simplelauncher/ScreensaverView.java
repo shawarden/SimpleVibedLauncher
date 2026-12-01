@@ -49,6 +49,8 @@ final class ScreensaverView extends View {
 
     // what the home screen looked like (empty for the plain screensaver)
     private boolean fromHome;
+    private boolean drawerMode;          // started from the apps drawer: no clock until the title has landed
+    private int swapIndex = -1;          // the piece that turns into the clock (the drawer's "Apps" title)
     private Bitmap[] bitmaps;
     private float[] pieceX, pieceY, pieceScale;
     private int homeColor;
@@ -78,6 +80,7 @@ final class ScreensaverView extends View {
     void start() {
         readSettings();
         fromHome = false;
+        drawerMode = false;
         releaseBitmaps();
         begin();
     }
@@ -92,6 +95,7 @@ final class ScreensaverView extends View {
         readSettings();
         releaseBitmaps();
         fromHome = true;
+        drawerMode = false;
         bitmaps = pictures;
         pieceX = x;
         pieceY = y;
@@ -99,6 +103,30 @@ final class ScreensaverView extends View {
         homeColor = backgroundColor;
         clockHomeX = clockX;
         clockHomeY = clockY;
+        homeTimePx = timePx;
+        homeDayPx = dayPx;
+        begin();
+    }
+
+    /**
+     * The screensaver starting from the apps drawer. The pieces are pictures of the drawer's title, hint and tiles;
+     * the one at swapIndex is the title: when it reaches the bottom of the screen it is replaced by the clock.
+     * timePx and dayPx are the clock's text sizes as it first appears.
+     */
+    void startFromDrawer(Bitmap[] pictures, float[] x, float[] y, float[] scale, int swapIndex,
+                         int backgroundColor, float timePx, float dayPx) {
+        readSettings();
+        releaseBitmaps();
+        fromHome = true;
+        drawerMode = true;
+        this.swapIndex = swapIndex;
+        bitmaps = pictures;
+        pieceX = x;
+        pieceY = y;
+        pieceScale = scale;
+        homeColor = backgroundColor;
+        clockHomeX = 0f;
+        clockHomeY = 0f;
         homeTimePx = timePx;
         homeDayPx = dayPx;
         begin();
@@ -222,7 +250,21 @@ final class ScreensaverView extends View {
         float w = getWidth();
         float h = getHeight();
         layoutText(fromHome ? 0f : 1f);
-        if (fromHome && bitmaps != null && bitmaps.length > 0) {
+        if (drawerMode) {
+            Debris debris;
+            if (bitmaps != null && bitmaps.length > 0) {
+                float[] pw = new float[bitmaps.length];
+                float[] ph = new float[bitmaps.length];
+                for (int i = 0; i < bitmaps.length; i++) {
+                    pw[i] = bitmaps[i].getWidth();
+                    ph[i] = bitmaps[i].getHeight();
+                }
+                debris = new Debris(pieceX.clone(), pieceY.clone(), pw, ph, rnd);
+            } else {
+                debris = new Debris(new float[0], new float[0], new float[0], new float[0], rnd);
+            }
+            core = SaverCore.fromDrawer(rnd, saverMax, gravity, breathe, level, w, h, homeColor, debris, swapIndex);
+        } else if (fromHome && bitmaps != null && bitmaps.length > 0) {
             float[] pw = new float[bitmaps.length];
             float[] ph = new float[bitmaps.length];
             for (int i = 0; i < bitmaps.length; i++) {
@@ -290,11 +332,13 @@ final class ScreensaverView extends View {
             }
         }
 
-        float cx = core.clockX();
-        float cy = core.clockY();
-        canvas.drawText(time, cx + (boxW - timeW) * align, cy + timeBase, timePaint);
-        if (dayVisible) {
-            canvas.drawText(day, cx + (boxW - dayW) * align, cy + dayBase, dayPaint);
+        if (core.clockVisible()) {
+            float cx = core.clockX();
+            float cy = core.clockY();
+            canvas.drawText(time, cx + (boxW - timeW) * align, cy + timeBase, timePaint);
+            if (dayVisible) {
+                canvas.drawText(day, cx + (boxW - dayW) * align, cy + dayBase, dayPaint);
+            }
         }
 
         if (core.phase() == SaverCore.Phase.DONE) {

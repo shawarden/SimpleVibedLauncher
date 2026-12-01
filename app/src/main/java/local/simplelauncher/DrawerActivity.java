@@ -34,6 +34,10 @@ public class DrawerActivity extends Activity implements TileGrid.Callbacks {
     private Favourites favourites;
     private BackgroundDriver background;
     private LinearLayout column;
+    private FrameLayout root;
+    private ScrollView scroll;
+    private TextView titleView, hintView;
+    private ScreensaverView saver;
     private int tileW, tileH, gap;
 
     private List<AppEntry> apps = new ArrayList<>();
@@ -56,14 +60,14 @@ public class DrawerActivity extends Activity implements TileGrid.Callbacks {
         tileW = (w - 2 * margin - (Config.DRAWER_COLUMNS - 1) * gap) / Config.DRAWER_COLUMNS;
         tileH = (int) (tileW * 0.85f);
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
         background = new BackgroundDriver(root);
 
         int headerTop = (int) (h * 0.04f);
         int headerH = (int) (h * 0.10f);
 
-        TextView title = text(h * 0.05f, 0xFFEDEDED);
+        TextView title = titleView = text(h * 0.05f, 0xFFEDEDED);
         title.setText("Apps");
         FrameLayout.LayoutParams titleParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, headerH, Gravity.TOP | Gravity.START);
@@ -72,7 +76,7 @@ public class DrawerActivity extends Activity implements TileGrid.Callbacks {
         title.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(title, titleParams);
 
-        TextView hint = text(h * 0.026f, 0xFF9A9A9A);
+        TextView hint = hintView = text(h * 0.026f, 0xFF9A9A9A);
         hint.setText("Hold OK on an app for options");
         FrameLayout.LayoutParams hintParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, headerH, Gravity.TOP | Gravity.END);
@@ -81,7 +85,7 @@ public class DrawerActivity extends Activity implements TileGrid.Callbacks {
         hint.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(hint, hintParams);
 
-        ScrollView scroll = new ScrollView(this);
+        scroll = new ScrollView(this);
         scroll.setFocusable(false);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -96,6 +100,13 @@ public class DrawerActivity extends Activity implements TileGrid.Callbacks {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         scrollParams.topMargin = headerTop + headerH;
         root.addView(scroll, scrollParams);
+
+        // The screensaver, on top of everything and hidden until the idle timer fires.
+        saver = new ScreensaverView(this);
+        saver.setListener(this::hideSaver);
+        saver.setVisibility(View.GONE);
+        root.addView(saver, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
     }
@@ -122,6 +133,8 @@ public class DrawerActivity extends Activity implements TileGrid.Callbacks {
         resumed = false;
         handler.removeCallbacksAndMessages(null);
         background.stop();
+        saver.stop();
+        saver.setVisibility(View.GONE);
         if (dialog != null && dialog.isShowing()) dialog.dismiss();
         super.onPause();
     }
@@ -132,11 +145,11 @@ public class DrawerActivity extends Activity implements TileGrid.Callbacks {
         overridePendingTransition(R.anim.hold, R.anim.slide_down_out);
     }
 
-    // After the idle time, go back to the home screen, which then starts the screensaver.
+    // After the idle time the screensaver starts right here: the drawer's title and apps fall away.
     private final Runnable idle = () -> {
         if (!resumed) return;
         if (dialog != null && dialog.isShowing()) { armIdle(); return; }
-        finish();
+        showSaver();
     };
 
     private void armIdle() {
@@ -145,7 +158,49 @@ public class DrawerActivity extends Activity implements TileGrid.Callbacks {
         if (ms > 0) handler.postDelayed(idle, ms);   // 0 = screensaver switched off
     }
 
+    /**
+     * Start the screensaver from the drawer: take a picture of the title, the hint and each visible tile, put the
+     * overlay over the screen showing exactly the same thing, and let it release them. The title becomes the clock
+     * where it hits the bottom. The real views stay where they are underneath, so the return lands back on them.
+     */
+    private void showSaver() {
+        if (saver.getVisibility() == View.VISIBLE) return;
+        if (dialog != null && dialog.isShowing()) dialog.dismiss();
+        int homeColor = BackgroundDriver.currentColor();
+        boolean pictureBackground = background.usingPictures();
+        background.stop();
+        // The overlay starts from, and returns to, exactly this background (a picture stays as it is).
+        if (!pictureBackground) root.setBackgroundColor(homeColor);
+
+        PieceSet pieces = new PieceSet(root);
+        int swap = pieces.add(titleView, 0f);
+        pieces.add(hintView, 0f);
+        float top = scroll.getTop();
+        float bottom = scroll.getBottom();
+        for (TileView t : tiles) {
+            float[] p = pieces.positionInRoot(t);
+            if (p[1] + t.getHeight() <= top || p[1] >= bottom) continue;      // scrolled out of view
+            pieces.add(t, tileH * 0.08f);
+        }
+        saver.setVisibility(View.VISIBLE);
+        saver.startFromDrawer(pieces.bitmaps(), pieces.xs(), pieces.ys(), pieces.scales(), swap, homeColor,
+                titleView.getTextSize(), getResources().getDisplayMetrics().heightPixels * 0.026f);
+    }
+
+    private void hideSaver() {
+        saver.stop();
+        saver.setVisibility(View.GONE);
+        background.start();
+        armIdle();
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (saver.getVisibility() == View.VISIBLE) {
+            // The first key press only wakes the screen (everything springs back); it isn't passed on to the
+            // apps underneath, and neither is anything pressed while they are coming back.
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) saver.wake();
+            return true;
+        }
         armIdle();
         return super.dispatchKeyEvent(event);
     }

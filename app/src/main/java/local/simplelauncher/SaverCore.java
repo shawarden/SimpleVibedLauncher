@@ -13,6 +13,9 @@ import java.util.Random;
  * <li>RETURN: after a wake-up, the pieces spring back to their places, the clock shrinks and springs home,
  *     and the background morphs back to the home colour.</li>
  * </ol>
+ * Started from the apps drawer instead ({@link #fromDrawer}) there is no clock to start with: the "Apps" title is one
+ * of the falling pieces, and where it reaches the bottom of the screen it is swapped for the clock, which bounces off
+ * the floor from there. On the way back the clock drops out through the floor while the pieces spring home.
  * The plain screensaver (system daydream) skips straight to SAVER. No Android classes in here, so it can be
  * tested on a plain JVM. Units are pixels and seconds.
  */
@@ -41,6 +44,10 @@ final class SaverCore {
     private int returnFromColor;
     private boolean pictures;                       // pictures instead of colours: the brightness is a gain, not a colour
     private float homeGain, saverGain, gain, returnFromGain;
+    private boolean drawer;                         // started from the apps drawer (see fromDrawer)
+    private int swapIndex = -1;                     // the piece (the "Apps" title) that turns into the clock
+    private boolean clockPending;                   // drawer start: the clock does not exist until the title lands
+    private boolean clockGone;                      // drawer return: the clock has fallen out of the screen
     private Spring clockSpring;
     private float msCarry;
 
@@ -76,6 +83,7 @@ final class SaverCore {
      * screen, in proportion to the clock's height in between.
      */
     private int breathColor() {
+        if (clockPending) return 0xFF000000;       // the clock is still to land: black, as at the floor
         float maxY = sim.maxY();
         float f = maxY <= 0f ? 1f : Math.max(0f, Math.min(1f, 1f - sim.y / maxY));
         return 0xFF000000 | (Math.round(peak[0] * f) << 16) | (Math.round(peak[1] * f) << 8) | Math.round(peak[2] * f);
@@ -131,6 +139,45 @@ final class SaverCore {
     }
 
     /**
+     * The screensaver starting from the apps drawer. debris holds the drawer's pieces, among them the title, whose
+     * index is swapIndex: it falls like the rest, and when it reaches the bottom of the screen it is replaced by the
+     * clock, which bounces up off the floor with the speed the title landed at.
+     */
+    static SaverCore fromDrawer(Random rnd, int saverMax, boolean gravityMode, boolean breathe, int level,
+                                float screenW, float screenH, int homeColor, Debris debris, int swapIndex) {
+        SaverCore c = new SaverCore(rnd, saverMax, gravityMode, breathe, level, screenW, screenH,
+                homeColor, debris, 0f, 0f);
+        c.phase = Phase.FALL;
+        c.grow = 0f;
+        c.bgColor = homeColor;
+        c.drawer = true;
+        c.clockPending = true;
+        c.swapIndex = swapIndex;
+        if (swapIndex >= 0 && swapIndex < debris.count()) debris.keepOnScreen(swapIndex);   // the title must reach the floor
+        int lv = Math.max(0, Math.min(2, level));
+        debris.release(screenW, screenH, Config.GRAVITY * Config.GRAVITY_SCALE[lv] * screenH);
+        return c;
+    }
+
+    /** Puts the clock on the floor where the title landed (or, if it never does, where it would have been). */
+    private void launchClock(float boxW, float boxH) {
+        float x, vx, vy;
+        boolean haveTitle = swapIndex >= 0 && swapIndex < debris.count() && !debris.isGone(swapIndex);
+        if (haveTitle) {
+            x = debris.x(swapIndex);
+            vx = debris.vx(swapIndex);
+            vy = -Math.abs(debris.vy(swapIndex));        // bounces back up off the floor
+            debris.remove(swapIndex);
+        } else {
+            x = 0.05f * screenW;
+            vx = (rnd.nextBoolean() ? 1f : -1f) * Config.DRIFT_MIN * screenW;
+            vy = 0f;
+        }
+        sim.launchAt(screenW, screenH, boxW, boxH, x, vx, vy, level);
+        clockPending = false;
+    }
+
+    /**
      * Advance by dt seconds. boxW and boxH are the clock's current size, which the caller measures from the
      * text at the current {@link #grow()}.
      */
@@ -139,17 +186,27 @@ final class SaverCore {
         tPhase += dt;
         switch (phase) {
             case FALL:
-                grow = Math.min(1f, grow + dt / Config.GROW_S);
-                sim.setBox(boxW, boxH);
+                if (!clockPending) {
+                    grow = Math.min(1f, grow + dt / Config.GROW_S);
+                    sim.setBox(boxW, boxH);
+                }
                 for (float left = dt; left > 0f; left -= SUB) {
                     float s = Math.min(left, SUB);
-                    sim.step(s);
-                    if (breathe && sim.floorBounced()) newPeaks();   // the background is black at the landing
+                    if (!clockPending) {
+                        sim.step(s);
+                        if (breathe && sim.floorBounced()) newPeaks();   // the background is black at the landing
+                    }
                     debris.step(s);
+                    if (clockPending) {
+                        boolean titleLanded = swapIndex >= 0 && swapIndex < debris.count()
+                                && !debris.isGone(swapIndex) && debris.reachedBottom(swapIndex);
+                        boolean noTitle = swapIndex < 0 || swapIndex >= debris.count() || debris.isGone(swapIndex);
+                        if (titleLanded || noTitle || tPhase > 8f) launchClock(boxW, boxH);
+                    }
                 }
                 bgColor = blend(homeColor, saverBackground(), smooth(Math.min(1f, tPhase / Config.FALL_FADE_S)));
                 gain = homeGain + (saverGain - homeGain) * smooth(Math.min(1f, tPhase / Config.FALL_FADE_S));
-                if (debris.allGone() && tPhase >= Config.FALL_FADE_S && grow >= 1f) {
+                if (!clockPending && debris.allGone() && tPhase >= Config.FALL_FADE_S && grow >= 1f) {
                     phase = Phase.SAVER;
                     tPhase = 0f;
                     if (!gravityMode) sim.toCleanBounce(level);
@@ -171,19 +228,29 @@ final class SaverCore {
                 break;
 
             case RETURN:
-                grow = Math.max(0f, grow - dt / Config.RETURN_SHRINK_S);
+                if (!drawer) grow = Math.max(0f, grow - dt / Config.RETURN_SHRINK_S);
                 for (float left = dt; left > 0f; left -= SUB) {
                     float s = Math.min(left, SUB);
                     debris.step(s);
-                    clockSpring.step(s);
+                    if (!drawer) {
+                        clockSpring.step(s);
+                    } else if (!clockGone) {
+                        sim.step(s);                               // falling out through the open floor
+                        if (sim.y >= screenH) clockGone = true;
+                    }
                 }
                 bgColor = blend(returnFromColor, homeColor, smooth(Math.min(1f, tPhase / Config.RETURN_S)));
                 gain = returnFromGain + (homeGain - returnFromGain) * smooth(Math.min(1f, tPhase / Config.RETURN_S));
-                boolean settled = debris.allSettled() && clockSpring.settled && grow <= 0f;
+                boolean clockDone = drawer ? clockGone : (clockSpring.settled && grow <= 0f);
+                boolean settled = debris.allSettled() && clockDone;
                 if (tPhase >= Config.RETURN_MAX_S || (settled && tPhase >= Config.RETURN_S)) {
                     debris.snapHome();
-                    clockSpring.snap();
-                    grow = 0f;
+                    if (drawer) {
+                        clockGone = true;
+                    } else {
+                        clockSpring.snap();
+                        grow = 0f;
+                    }
                     bgColor = homeColor;
                     gain = homeGain;
                     phase = Phase.DONE;
@@ -205,6 +272,18 @@ final class SaverCore {
         returnFromColor = bgColor;
         returnFromGain = gain;
         debris.beginReturn();
+        if (drawer) {
+            // No clock to send home: it drops out through the floor while the pieces spring back.
+            if (clockPending) {
+                clockGone = true;            // woken before the title landed: the clock never appeared
+            } else {
+                int lv = Math.max(0, Math.min(2, level));
+                sim.dropOut(Config.GRAVITY * Config.GRAVITY_SCALE[lv] * screenH);
+            }
+            phase = Phase.RETURN;
+            tPhase = 0f;
+            return;
+        }
         float dist = Math.max(60f, (float) Math.hypot(sim.x - clockHomeX, sim.y - clockHomeY));
         float over = Math.max(0.03f, Math.min(0.14f, 0.9f * Math.max(clockHomeY, 0f) / dist));
         clockSpring = new Spring(sim.x, sim.y, sim.vx(), sim.vy(), clockHomeX, clockHomeY,
@@ -233,6 +312,9 @@ final class SaverCore {
 
     /** True once if the clock has hit the left or right edge since this was last asked. */
     boolean sideBounced() { return sim.sideBounced(); }
+
+    /** False while the clock does not exist (the drawer's title is still falling) and once it has dropped away. */
+    boolean clockVisible() { return !clockPending && !(drawer && clockGone); }
 
     Phase phase() { return phase; }
 

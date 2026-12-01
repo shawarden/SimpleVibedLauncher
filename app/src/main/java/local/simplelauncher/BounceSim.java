@@ -24,6 +24,7 @@ final class BounceSim {
     private final Random rnd;
     private final Listener listener;
     private boolean floorHit;        // set when the box lands on the bottom edge; see floorBounced()
+    private boolean openFloor;       // the bottom edge has gone: the box falls out of the screen (see dropOut)
     private boolean sideHit;         // set when the box hits the left or right edge; see sideBounced()
 
     BounceSim(Random rnd, Listener listener) {
@@ -71,6 +72,34 @@ final class BounceSim {
         energy = -g * y;      // at rest at y: it will fall and rise back to this height each time
     }
 
+    /**
+     * Start from the bottom edge: the box is at x0 (kept on screen), resting on the floor, and leaves it moving at
+     * (vx0, vy0) under gravity (strength set by level). A negative vy0 is upwards: the box bounces off the floor.
+     */
+    void launchAt(float fieldW, float fieldH, float boxW, float boxH, float x0, float vx0, float vy0, int level) {
+        int lv = Math.max(0, Math.min(2, level));
+        this.fieldW = fieldW;
+        this.fieldH = fieldH;
+        g = Config.GRAVITY * Config.GRAVITY_SCALE[lv] * fieldH;
+        setBox(boxW, boxH);
+        x = Math.max(0f, Math.min(x0, maxX));
+        y = maxY;
+        vx = vx0;
+        vy = vy0;
+        energy = 0.5f * vy * vy - g * y;
+    }
+
+    /**
+     * Take the floor away and let the box fall out of the bottom of the screen (under gravity, whatever the
+     * motion was). The sides and the top still bounce it. Check {@link #y} against the field's height to see when
+     * it has gone.
+     */
+    void dropOut(float gravity) {
+        g = gravity;
+        energy = 0.5f * vy * vy - g * y;
+        openFloor = true;
+    }
+
     /** Stop using gravity: keep the direction of travel but move at a constant speed (set by level). */
     void toCleanBounce(int level) {
         int lv = Math.max(0, Math.min(2, level));
@@ -100,7 +129,7 @@ final class BounceSim {
         y += vy * dt + 0.5f * g * dt * dt;
         vy += g * dt;
         if (y < 0f) { y = -y; vy = -vy; hit = true; }
-        else if (y > maxY) { y = 2f * maxY - y; vy = -vy; hit = true; floorHit = true; }
+        else if (y > maxY && !openFloor) { y = 2f * maxY - y; vy = -vy; hit = true; floorHit = true; }
 
         if (g > 0f) {
             // Re-derive the speed from the conserved energy so rounding errors never add up.
