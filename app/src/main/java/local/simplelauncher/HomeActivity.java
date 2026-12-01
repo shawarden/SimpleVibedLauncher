@@ -49,7 +49,9 @@ public class HomeActivity extends Activity implements TileGrid.Callbacks {
     private LinearLayout clock;
     private final List<View> iconViews = new ArrayList<>();
     private ScrollView scroll;
-    private LinearLayout column;
+    private LinearLayout column;           // the rows of favourites (the glass panel, when that is on)
+    private int alignAtCreate;             // the Favourites position and Glass border settings this screen was laid out with
+    private boolean glassAtCreate;
 
     private int tileW, tileH, gap;
     private int colsAtCreate;      // the Favourites per row setting this screen was laid out with
@@ -69,6 +71,8 @@ public class HomeActivity extends Activity implements TileGrid.Callbacks {
         super.onCreate(savedInstanceState);
         Tuning.ensureLoaded(this);
         colsAtCreate = Config.FAV_COLUMNS;
+        alignAtCreate = Prefs.favAlign(this);
+        glassAtCreate = Prefs.favGlass(this);
         favourites = new Favourites(this);
         if (savedInstanceState == null) pendingCommand = getIntent().getStringExtra(ActionRunner.COMMAND);
 
@@ -77,8 +81,10 @@ public class HomeActivity extends Activity implements TileGrid.Callbacks {
         int h = dm.heightPixels;
         int margin = (int) (w * 0.05f);
         gap = (int) (w * 0.017f);
+        // With the glass border the tiles sit inside a panel that takes the same width, so they are a little narrower.
+        int glassPad = glassAtCreate ? (int) (w * 0.014f) : 0;
         // Four tiles per row, as wide as the screen allows, in the 16:9 shape of TV banners.
-        tileW = (w - 2 * margin - (Config.FAV_COLUMNS - 1) * gap) / Config.FAV_COLUMNS;
+        tileW = (w - 2 * margin - 2 * glassPad - (Config.FAV_COLUMNS - 1) * gap) / Config.FAV_COLUMNS;
         tileH = tileW * 9 / 16;
 
         root = new FrameLayout(this);
@@ -120,7 +126,7 @@ public class HomeActivity extends Activity implements TileGrid.Callbacks {
         icons.setOrientation(LinearLayout.HORIZONTAL);
         icons.setGravity(Gravity.CENTER_VERTICAL);
         appsButton = icon(icons, GlyphView.Kind.APPS, "Apps", glyph, iconGap,
-                v -> startActivity(new Intent(this, DrawerActivity.class)));
+                v -> Actions.openDrawer(this));
         icon(icons, GlyphView.Kind.INPUTS, "Inputs", glyph, iconGap, v -> showInputs());
         icon(icons, GlyphView.Kind.HOME, "Launcher settings", glyph, iconGap,
                 v -> startActivity(new Intent(this, SettingsActivity.class)));
@@ -130,8 +136,9 @@ public class HomeActivity extends Activity implements TileGrid.Callbacks {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.END | Gravity.CENTER_VERTICAL));
 
-        // ---- Favourites fill the rest of the screen: rows centred, and the whole block centred
-        // vertically when it is shorter than the space (it scrolls when it is longer).
+        // ---- Favourites fill the rest of the screen: rows centred, and the whole block placed by the Favourites
+        // position setting when it is shorter than the space (it scrolls when it is longer):
+        //   0 = centred in the space below the clock row, 1 = centred on the screen, 2 = at the bottom.
         scroll = new ScrollView(this);
         scroll.setFocusable(false);
         scroll.setFillViewport(true);
@@ -139,15 +146,27 @@ public class HomeActivity extends Activity implements TileGrid.Callbacks {
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.setClipToPadding(false);
         scroll.setClipChildren(false);   // lets the focused tile's zoom and ring show at the edges
-        scroll.setPadding(margin, gap, margin, gap);
+        scroll.setPadding(margin, gap, margin, alignAtCreate == 2 ? (int) (h * 0.06f) : gap);
+        LinearLayout holder = new LinearLayout(this);
+        holder.setOrientation(LinearLayout.VERTICAL);
+        holder.setClipChildren(false);
+        holder.setGravity(alignAtCreate == 2 ? Gravity.BOTTOM : Gravity.CENTER_VERTICAL);
         column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setGravity(Gravity.CENTER_VERTICAL);
-        scroll.addView(column, new ViewGroup.LayoutParams(
+        column.setClipChildren(false);
+        if (glassAtCreate) {
+            column.setPadding(glassPad, glassPad, glassPad, glassPad);
+            column.setBackground(GlassPanel.create(tileH * 0.16f, Math.max(2, h / 500)));
+        }
+        holder.addView(column, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        scroll.addView(holder, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         FrameLayout.LayoutParams scrollParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         scrollParams.topMargin = barTop + barH;
+        // Centred on the screen rather than on the space below the clock row: leave as much room under as above.
+        if (alignAtCreate == 1) scrollParams.bottomMargin = barTop + barH;
         root.addView(scroll, scrollParams);
 
         emptyView = label(h * 0.03f, 0xFFB0B0B0, Gravity.CENTER_HORIZONTAL);
@@ -191,7 +210,8 @@ public class HomeActivity extends Activity implements TileGrid.Callbacks {
 
     @Override protected void onResume() {
         super.onResume();
-        if (Config.FAV_COLUMNS != colsAtCreate) {      // changed in Advanced settings: lay out again
+        if (Config.FAV_COLUMNS != colsAtCreate || Prefs.favAlign(this) != alignAtCreate
+                || Prefs.favGlass(this) != glassAtCreate) {      // changed in a settings screen: lay out again
             recreate();
             return;
         }
@@ -294,6 +314,7 @@ public class HomeActivity extends Activity implements TileGrid.Callbacks {
 
         List<Bitmap> pictures = new ArrayList<>();
         List<float[]> where = new ArrayList<>();      // x, y, scale
+        if (glassAtCreate) addBackgroundPiece(pictures, where, column);   // under the tiles, which fall with it
         for (View v : iconViews) addPiece(pictures, where, v, 0f);
         float scrollTop = scroll.getTop();
         float scrollBottom = scroll.getBottom();
@@ -315,6 +336,24 @@ public class HomeActivity extends Activity implements TileGrid.Callbacks {
         saver.setVisibility(View.VISIBLE);
         saver.startFromHome(pictures.toArray(new Bitmap[0]), xs, ys, scales, homeColor,
                 clockPos[0], clockPos[1], timeView.getTextSize(), dayView.getTextSize());
+    }
+
+    /** Adds a picture of just a view's own background (not what is in it), for the glass panel. */
+    private void addBackgroundPiece(List<Bitmap> pictures, List<float[]> where, View v) {
+        int w = v.getWidth(), h = v.getHeight();
+        android.graphics.drawable.Drawable bg = v.getBackground();
+        if (bg == null || v.getVisibility() != View.VISIBLE || w <= 0 || h <= 0) return;
+        Bitmap b;
+        try {
+            b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        } catch (OutOfMemoryError e) {
+            return;
+        }
+        bg.setBounds(0, 0, w, h);
+        bg.draw(new Canvas(b));
+        float[] p = positionInRoot(v);
+        pictures.add(b);
+        where.add(new float[] { p[0], p[1], 1f });
     }
 
     /** Adds a picture of the view and where it sits; ignores views that are hidden or have no size. */
@@ -374,6 +413,15 @@ public class HomeActivity extends Activity implements TileGrid.Callbacks {
             return true;
         }
         armIdle();
+        // Down from the bottom row of favourites opens the apps drawer (sliding up). Only a fresh press does it, so
+        // holding Down to run through the rows never throws the drawer open at the end.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) {
+            View focused = getCurrentFocus();
+            if (focused instanceof TileView && !(focused.focusSearch(View.FOCUS_DOWN) instanceof TileView)) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) Actions.openDrawer(this);
+                return true;
+            }
+        }
         return super.dispatchKeyEvent(event);
     }
 
@@ -448,6 +496,7 @@ public class HomeActivity extends Activity implements TileGrid.Callbacks {
 
         tiles = TileGrid.fill(this, column, favs, Config.FAV_COLUMNS, tileW, tileH, gap, true, true, this);
         emptyView.setVisibility(favs.isEmpty() ? View.VISIBLE : View.GONE);
+        column.setVisibility(favs.isEmpty() ? View.GONE : View.VISIBLE);     // no empty glass panel
 
         if (focusFirst && !tiles.isEmpty()) {
             // Android gives the first icon the focus when the window opens, so move it to the first favourite.

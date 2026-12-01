@@ -22,6 +22,10 @@ final class Prefs {
     static final String SAVER_DATE = "saver_date";
     /** 0 = the dim colour-shifting backgrounds (home and screensaver), 1 = a slideshow of the pictures in the Pictures folder. */
     static final String BG_STYLE = "bg_style";
+    /** Where the favourites sit: 0 = centred in the space below the clock row, 1 = middle of the screen, 2 = bottom of the screen. */
+    static final String FAV_ALIGN = "fav_align";
+    /** 1 = a glassy border around the rows of favourites. */
+    static final String FAV_GLASS = "fav_glass";
     private static final String ASKED_LOCATION = "asked_location";
 
     private static SharedPreferences sp(Context c) {
@@ -62,6 +66,14 @@ final class Prefs {
 
     static boolean picturesWanted(Context c) {
         return sp(c).getLong(BG_STYLE, 0) == 1;
+    }
+
+    static int favAlign(Context c) {
+        return (int) Math.max(0, Math.min(2, sp(c).getLong(FAV_ALIGN, 0)));
+    }
+
+    static boolean favGlass(Context c) {
+        return sp(c).getLong(FAV_GLASS, 0) != 0;
     }
 
     static boolean saverShowsDate(Context c) {

@@ -32,8 +32,8 @@ public class SettingsActivity extends Activity {
         int w = dm.widthPixels;
         h = dm.heightPixels;
         int margin = (int) (w * 0.05f);
-        int gap = (int) (h * 0.010f);
-        rowH = (int) (h * 0.060f);
+        int gap = (int) (h * 0.008f);
+        rowH = (int) (h * 0.052f);
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
@@ -95,6 +95,13 @@ public class SettingsActivity extends Activity {
         addRow(column, gap, "Background brightness", Prefs.BG_MAX, Config.BG_MAX, true,
                 new String[] { "16  (very dim)", "32  (default)", "48", "64", "96", "128", "192", "255  (full)" },
                 new long[] { 16, 32, 48, 64, 96, 128, 192, 255 });
+
+        addRow(column, gap, "Favourites position", Prefs.FAV_ALIGN, 0, false,
+                new String[] { "Below the clock  (default)", "Middle of the screen", "Bottom of the screen" },
+                new long[] { 0, 1, 2 });
+        addRow(column, gap, "Glass border around favourites", Prefs.FAV_GLASS, 0, false,
+                new String[] { "Off", "On" },
+                new long[] { 0, 1 });
 
         addLinkRow(column, gap, "Advanced settings (sliders)", "Open  >",
                 () -> startActivity(new Intent(this, TuningActivity.class)));

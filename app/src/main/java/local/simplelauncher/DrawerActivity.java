@@ -126,6 +126,12 @@ public class DrawerActivity extends Activity implements TileGrid.Callbacks {
         super.onPause();
     }
 
+    /** Closing the drawer slides it back down off the bottom of the screen. */
+    @Override public void finish() {
+        super.finish();
+        overridePendingTransition(R.anim.hold, R.anim.slide_down_out);
+    }
+
     // After the idle time, go back to the home screen, which then starts the screensaver.
     private final Runnable idle = () -> {
         if (!resumed) return;

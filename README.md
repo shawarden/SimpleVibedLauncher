@@ -62,6 +62,19 @@ folder has no pictures, or the permission is refused, the colours carry on.
 * The Pictures folder is scanned once when the launcher starts. After adding pictures, switch the Background row to
   Shifting colours and back to Pictures (or restart the launcher) to pick them up.
 
+## Favourites layout and the apps drawer
+
+* Launcher settings > **Favourites position**: *Below the clock* (the default: the favourites are centred in the space
+  under the clock and icons), *Middle of the screen*, or *Bottom of the screen*. With more rows than fit, the list scrolls
+  as before.
+* Launcher settings > **Glass border around favourites**: draws a see-through, glassy rounded panel (light edge, soft
+  sheen) around all the rows of favourites. The tiles get slightly narrower to fit inside it. The panel falls away with
+  the tiles when the screensaver starts and springs back with them.
+* **Down** on the bottom row of favourites opens the apps drawer. (Only a fresh press does this; holding Down to run
+  through the rows doesn't open it when you reach the end.)
+* The apps drawer always slides up from the bottom of the screen, however it is opened (the Apps icon, Down from the
+  favourites, or a mapped button), and slides back down when you go Back.
+
 ## Button mapper
 
 Launcher settings > Button mapper. It lists the buttons you have set up. **+ Add a button** asks you to press a button

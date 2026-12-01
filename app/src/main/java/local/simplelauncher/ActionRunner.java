@@ -172,8 +172,8 @@ final class ActionRunner {
         Intent i;
         switch (name) {
             case "APPS":
-                i = new Intent(app, DrawerActivity.class);
-                break;
+                Actions.openDrawer(app);      // slides up from the bottom
+                return;
             case "SETTINGS":
                 i = new Intent(app, SettingsActivity.class);
                 break;

@@ -75,4 +75,13 @@ final class Actions {
             Toast.makeText(ctx, errorMessage, Toast.LENGTH_SHORT).show();
         }
     }
+
+    /** Opens the apps drawer, sliding up from the bottom of the screen (from an activity, or from the button service). */
+    static void openDrawer(android.content.Context ctx) {
+        android.content.Intent i = new android.content.Intent(ctx, DrawerActivity.class);
+        if (!(ctx instanceof android.app.Activity)) {
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        }
+        ctx.startActivity(i, android.app.ActivityOptions.makeCustomAnimation(ctx, R.anim.slide_up_in, R.anim.hold).toBundle());
+    }
 }
